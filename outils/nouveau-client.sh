@@ -77,7 +77,7 @@ else
   TRAVAIL="$(mktemp -d)/site-$ID"; mkdir -p "$TRAVAIL"
 fi
 cp -R "$USINE/gabarit/." "$TRAVAIL/"
-rm -rf "$TRAVAIL/node_modules" "$TRAVAIL/dist" "$TRAVAIL/.astro" "$TRAVAIL/.wrangler" "$TRAVAIL/.rapports" "$TRAVAIL/test-results"
+rm -rf "$TRAVAIL/node_modules" "$TRAVAIL/dist" "$TRAVAIL/.astro" "$TRAVAIL/.wrangler" "$TRAVAIL/.rapports" "$TRAVAIL/test-results" "$TRAVAIL/functions/_genere"
 
 NOM="$NOM" URL_PROD="$URL_PROD" URL_DEV="$URL_DEV" DEPOT="$DEPOT" VERSION_GABARIT="$VERSION_GABARIT" node - "$TRAVAIL" <<'JS' || fatal "remplissage des fichiers du client"
 const fs = require('fs'), path = require('path');

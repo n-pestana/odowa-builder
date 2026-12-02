@@ -1,0 +1,50 @@
+{
+  "devis": {
+    "bouton": "Envoyer ma demande",
+    "merci": "Merci, votre demande de devis est bien partie.",
+    "mention": "Vos données servent uniquement à répondre à votre demande.",
+    "lienMention": "/mentions-legales/",
+    "selection": "besoin",
+    "ancre": "devis",
+    "objet": "Demande de devis site web — {besoin} — {code_postal}",
+    "champs": [
+      { "nom": "besoin", "type": "liste", "libelle": "Votre besoin", "max": 120, "choix": [
+        { "code": "graffiti", "libelle": "Enlèvement de graffitis ou d'affiches", "titre": "Effacer un graffiti ?", "sousTitre": "Intervention sous 48 heures." },
+        { "code": "cool", "libelle": "Cool roofing (peinture réfléchissante de toiture)", "titre": "Rafraîchir votre bâtiment par le toit ?", "sousTitre": "Étude de votre toiture, essai sur zone témoin." },
+        { "code": "autre", "libelle": "Autre demande" }
+      ] },
+      { "nom": "nom", "type": "texte", "libelle": "Nom", "obligatoire": true, "max": 120, "autocomplete": "name" },
+      { "nom": "organisation", "type": "texte", "libelle": "Organisation", "max": 160 },
+      { "nom": "telephone", "type": "telephone", "libelle": "Téléphone", "obligatoire": true, "max": 40 },
+      { "nom": "email", "type": "email", "libelle": "E-mail", "obligatoire": true, "max": 160 },
+      { "nom": "code_postal", "type": "texte", "libelle": "Code postal du chantier", "max": 10 },
+      { "nom": "message", "type": "texte-long", "libelle": "Message", "max": 5000, "lignes": 4 },
+      { "nom": "page", "type": "page", "max": 120 }
+    ]
+  },
+  "candidature": {
+    "bouton": "Envoyer ma candidature",
+    "selection": "poste",
+    "ancre": "candidature",
+    "objet": "Candidature site web — {poste} — {prenom nom}",
+    "objets": [{ "si": { "poste": "soustraitant" }, "objet": "Candidature sous-traitant agréé — {raison_sociale|prenom nom}" }],
+    "regles": [{ "si": { "poste": "soustraitant" }, "alors": { "contrat": "Sous-traitance" } }],
+    "champs": [
+      { "nom": "poste", "type": "liste", "libelle": "Quel poste vous intéresse ?", "obligatoire": true, "choix": [
+        { "code": "peintre", "libelle": "Peintre applicateur" },
+        { "code": "soustraitant", "libelle": "Devenir sous-traitant agréé HTP" }
+      ] },
+      { "nom": "contrat", "type": "liste", "libelle": "Type de contrat", "max": 40, "choix": ["CDI", "CDD", "Sous-traitance"] },
+      { "nom": "prenom", "type": "texte", "libelle": "Prénom", "obligatoire": true, "max": 80 },
+      { "nom": "nom", "type": "texte", "libelle": "Nom", "obligatoire": true, "max": 80 },
+      { "nom": "email", "type": "email", "libelle": "E-mail", "obligatoire": true },
+      { "type": "groupe", "nom": "entreprise", "libelle": "Entreprise", "si": { "poste": "soustraitant" }, "champs": [
+        { "nom": "raison_sociale", "type": "texte", "libelle": "Raison sociale", "max": 160 },
+        { "nom": "siret", "type": "texte", "libelle": "SIRET", "max": 30 }
+      ] },
+      { "nom": "presentation", "type": "texte-long", "libelle": "Présentez-vous", "obligatoire": true },
+      { "nom": "cv", "type": "fichier", "libelle": "Votre CV", "extensions": ["pdf", "doc", "docx", "jpg", "png"], "maxMo": 5, "nomFichier": "CV-{prenom}-{nom}" },
+      { "nom": "consentement", "type": "case", "libelle": "J'accepte que HTP conserve ma candidature pendant 2 ans au plus.", "obligatoire": true }
+    ]
+  }
+}

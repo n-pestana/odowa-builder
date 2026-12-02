@@ -97,6 +97,18 @@ Un garde-fou automatique refuse les actions interdites. S'il te refuse quelque c
 - **Obligations légales.** Les mentions légales sont obligatoires et leur contenu est sous la responsabilité du client. Ne supprime jamais cette page. Si le client demande de la modifier, fais-le, et rappelle-lui une fois que l'exactitude des informations lui revient. *(consigne)*
 - **Secrets.** Aucune clé dans `src/` ni dans `public/`. *(contrôlé)*
 
+## Les formulaires
+
+Un formulaire autre que le contact (devis, candidature…) se **décrit** dans `src/donnees/formulaires.json`, puis se place avec `<Formulaire nom="devis" />`. `<Formulaire />` seul reste le formulaire de contact. Tu n'écris jamais de `<form>` à la main ni de script : le noyau affiche, vérifie et envoie.
+
+- **Champs**, dans l'ordre : `{ "nom", "type", "libelle", "obligatoire", "max", "min" }`. Types : `texte`, `texte-long` (`lignes`), `email`, `telephone`, `url`, `liste` (`choix` : chaînes, ou `{ "code", "libelle", "titre", "sousTitre" }`), `case`, `fichier` (`extensions` parmi pdf, doc, docx, jpg, jpeg, png ; `maxMo` jusqu'à 10 ; `nomFichier` : `"CV-{prenom}-{nom}"`), `page` (caché, adresse de la page).
+- **Bloc conditionnel** : `{ "type": "groupe", "nom", "libelle", "si": { "poste": "soustraitant" }, "champs": [...] }`, caché tant que la condition n'est pas remplie.
+- **Règles** : `"regles": [{ "si": { "poste": "soustraitant" }, "alors": { "contrat": "Sous-traitance" } }]`.
+- **Présélection** : `"selection": "besoin"` désigne la liste ; `<Formulaire nom="devis" selection="cool" />` la présélectionne sur une page ; avec `"ancre": "devis"`, l'adresse `#devis-cool` aussi. Les `titre` et `sousTitre` d'un choix remplacent le texte des éléments de la page marqués `data-formulaire-titre="devis"` et `data-formulaire-sous-titre="devis"`.
+- **Mail** : `"objet": "Demande de devis — {besoin} — {code_postal}"` (`{a|b c}` : `a`, sinon `b c`), `"objets"` pour un objet conditionnel. Le corps reprend tous les champs remplis, dans l'ordre. La réponse va à l'e-mail du visiteur.
+- **Le destinataire n'est jamais dans la description** : il est dans `site.config.json`, réservé à Nicolas. Un nouveau formulaire sans destinataire est refusé par `npm run check` : lance `/prevenir-nicolas` en donnant le nom du formulaire et l'adresse voulue par le client.
+- `npm run check` vérifie la description (types, choix, conditions, objet). Le mode d'emploi complet est en tête de `noyau/formulaires.mjs`.
+
 ## Boucle de travail
 
 1. Modifier dans `src/` ou `public/`.

@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { chargerFormulaires, envoiDeTest } from '../../noyau/formulaires.mjs';
 
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
 const config = JSON.parse(readFileSync(join(RACINE, 'site.config.json'), 'utf8'));
@@ -91,6 +92,25 @@ if (config.formulaireContact === false) {
     noter('VERT', 'Formulaire de contact', 'mail de test accepté par le fournisseur');
   } else {
     noter('ROUGE', 'Formulaire de contact', `code ${envoi.status}, réponse ${JSON.stringify(reponse)}`);
+  }
+}
+
+// 6. Les autres formulaires decrits par le client : verifies par le serveur en ligne, SANS envoi
+//    (x-test-envoi: non) ; l'envoi reel est prouve par le formulaire de contact ci-dessus.
+if (process.env.CONTACT_JETON_TEST && config.formulaireContact !== false) {
+  for (const [nom, formulaire] of Object.entries(chargerFormulaires(RACINE))) {
+    if (nom === 'contact') continue;
+    const corps = new FormData();
+    corps.set('formulaire', nom);
+    for (const [champ, valeur] of Object.entries(envoiDeTest(formulaire))) corps.set(champ, valeur);
+    const envoi = await lire('/api/contact', {
+      method: 'POST',
+      body: corps,
+      headers: { 'x-test-contact': process.env.CONTACT_JETON_TEST, 'x-test-envoi': 'non', Accept: 'application/json' },
+    });
+    const reponse = await envoi.json().catch(() => ({}));
+    if (envoi.status === 200 && reponse.mode === 'verifie') noter('VERT', `Formulaire "${nom}"`, `accepté par le serveur, objet : ${reponse.objet}`);
+    else noter('ROUGE', `Formulaire "${nom}"`, `code ${envoi.status}, réponse ${JSON.stringify(reponse)}`);
   }
 }
 

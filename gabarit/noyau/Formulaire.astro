@@ -1,41 +1,132 @@
 ---
-// NOYAU (reserve a Nicolas, mis a jour chez les clients) : le formulaire de contact,
-// son envoi vers functions/api/contact.js, le captcha et le champ piege anti-robots.
-// Le client le place ou il veut avec <Formulaire /> ; son apparence se regle dans
-// src/layouts/Base.astro (form, label, input, button, .message-formulaire).
+// NOYAU (reserve a Nicolas, mis a jour chez les clients) : les formulaires du site.
+//
+//   <Formulaire />                              le formulaire de contact (nom, e-mail, message)
+//   <Formulaire nom="devis" selection="cool" /> un formulaire decrit dans src/donnees/formulaires.json,
+//                                               « cool » preselectionne dans son champ de selection
+//
+// La description (champs, choix, blocs conditionnels, objet du mail...) appartient au client :
+// voir noyau/formulaires.mjs. L'envoi passe par functions/api/contact.js, qui verifie tout.
+// Les destinataires sont dans site.config.json (reserve a Nicolas).
+// Apparence : src/layouts/Base.astro (form, label, input, select, textarea, button, fieldset,
+// .message-formulaire, .formulaire__mention).
 import entreprise from '../src/donnees/entreprise.json';
+import { CONTACT, codesDe, maxDe } from './formulaires.mjs';
 
 interface Props {
+  nom?: string;
+  selection?: string;
   merci?: string;
   erreur?: string;
 }
-const {
-  merci = 'Merci, votre message est bien parti. Nous vous répondons sous 48 heures.',
-  erreur = "Le message n'a pas pu être envoyé. Merci de nous appeler ou de réessayer plus tard.",
-} = Astro.props;
+const { nom = 'contact', selection, merci, erreur } = Astro.props;
+// La description du client, si elle existe (resolue a la compilation, relative a ce fichier).
+const trouvees = import.meta.glob('../src/donnees/formulaires.json', { eager: true, import: 'default' });
+const formulaires = { contact: CONTACT, ...(Object.values(trouvees)[0] ?? {}) };
+const f = formulaires[nom];
+if (!f) throw new Error(`<Formulaire nom="${nom}" /> : aucun formulaire "${nom}" dans src/donnees/formulaires.json`);
+if (selection && (!f.selection || !codesDe(f.champs.flatMap((c) => (c.type === 'groupe' ? c.champs : [c])).find((c) => c.nom === f.selection)).includes(selection))) {
+  throw new Error(`<Formulaire nom="${nom}" selection="${selection}" /> : « ${selection} » n'est pas un choix de « ${f.selection} »`);
+}
+// Typographie francaise des textes de la description : espace insecable avant ? ! : ; et dans « ».
+const typo = (texte) =>
+  texte == null ? texte : String(texte).replace(/ ([?!:;»])/g, '\u00a0$1').replace(/« /g, '«\u00a0').replace(/(\p{L})([?!;»])(?= |$)/gu, '$1\u00a0$2');
+const idForm = nom === 'contact' ? 'formulaire-contact' : `formulaire-${nom}`;
+const idMessage = nom === 'contact' ? 'message-formulaire' : `message-${nom}`;
+const id = (champ) => `f-${nom}-${champ}`;
 const cleCaptcha = import.meta.env.PUBLIC_TURNSTILE_SITEKEY;
+const typeInput = { texte: 'text', email: 'email', telephone: 'tel', url: 'url' };
+const texteMerci = typo(merci ?? f.merci ?? 'Merci, votre message est bien parti.');
+const texteErreur = erreur ?? "Le message n'a pas pu être envoyé. Merci de nous appeler ou de réessayer plus tard.";
+const option = (choix) => (typeof choix === 'string' ? { code: choix, libelle: choix } : choix);
 ---
 
-<form id="formulaire-contact" action="/api/contact" method="post" data-merci={merci} data-erreur={erreur}>
-  <label>
-    Votre nom
-    <input type="text" name="nom" autocomplete="name" required />
-  </label>
-  <label>
-    Votre e-mail
-    <input type="email" name="email" autocomplete="email" required />
-  </label>
-  <label>
-    Votre message
-    <textarea name="message" rows="6" required minlength="5" maxlength="5000"></textarea>
-  </label>
+<form
+  id={idForm}
+  class="formulaire"
+  action="/api/contact"
+  method="post"
+  enctype="multipart/form-data"
+  data-formulaire={nom}
+  data-merci={texteMerci}
+  data-erreur={texteErreur}
+  data-selection={f.selection}
+  data-ancre={f.ancre}
+  data-regles={JSON.stringify(f.regles ?? [])}
+>
+  <input type="hidden" name="formulaire" value={nom} />
+  {f.champs.map((champ) => {
+    const rendre = (c) => {
+      if (c.type === 'page') return <input type="hidden" name={c.nom} value="" data-page />;
+      if (c.type === 'case') {
+        return (
+          <label class="formulaire__case">
+            <input type="checkbox" id={id(c.nom)} name={c.nom} value="on" required={c.obligatoire} />
+            {typo(c.libelle)}
+          </label>
+        );
+      }
+      if (c.type === 'liste') {
+        return (
+          <label>
+            {typo(c.libelle)}
+            <select id={id(c.nom)} name={c.nom} required={c.obligatoire}>
+              <option value="">Choisir…</option>
+              {c.choix.map(option).map((o) => (
+                <option value={o.code} selected={nom && c.nom === f.selection && o.code === selection} data-titre={typo(o.titre)} data-sous-titre={typo(o.sousTitre)}>
+                  {typo(o.libelle)}
+                </option>
+              ))}
+            </select>
+          </label>
+        );
+      }
+      if (c.type === 'texte-long') {
+        return (
+          <label>
+            {typo(c.libelle)}
+            <textarea id={id(c.nom)} name={c.nom} rows={c.lignes ?? 4} required={c.obligatoire} minlength={c.min} maxlength={maxDe(c)}></textarea>
+          </label>
+        );
+      }
+      if (c.type === 'fichier') {
+        return (
+          <label>
+            {typo(c.libelle)}
+            <input type="file" id={id(c.nom)} name={c.nom} required={c.obligatoire} accept={c.extensions.map((e) => `.${e}`).join(',')} data-max-mo={c.maxMo} />
+            <small>{c.extensions.map((e) => e.toUpperCase()).join(', ')}&nbsp;; {c.maxMo}&nbsp;Mo maximum</small>
+          </label>
+        );
+      }
+      return (
+        <label>
+          {typo(c.libelle)}
+          <input type={typeInput[c.type]} id={id(c.nom)} name={c.nom} required={c.obligatoire} minlength={c.min} maxlength={maxDe(c)} autocomplete={c.autocomplete} />
+        </label>
+      );
+    };
+    if (champ.type === 'groupe') {
+      return (
+        <fieldset data-si={champ.si ? JSON.stringify(champ.si) : undefined} hidden={Boolean(champ.si)} disabled={Boolean(champ.si)}>
+          <legend>{typo(champ.libelle)}</legend>
+          {champ.champs.map(rendre)}
+        </fieldset>
+      );
+    }
+    return rendre(champ);
+  })}
   <label class="piege" aria-hidden="true">
     Ne pas remplir ce champ
     <input type="text" name="site_web" tabindex="-1" autocomplete="off" />
   </label>
   {cleCaptcha && <div class="cf-turnstile" data-sitekey={cleCaptcha} />}
-  <button type="submit">Envoyer</button>
-  <p class="message-formulaire" id="message-formulaire" role="status" hidden></p>
+  <button type="submit">{typo(f.bouton ?? 'Envoyer')}</button>
+  {f.mention && (
+    <p class="formulaire__mention">
+      {typo(f.mention)}{f.lienMention && <> <a href={f.lienMention}>{f.texteLienMention ?? 'Politique de confidentialité'}</a></>}
+    </p>
+  )}
+  <p class="message-formulaire" id={idMessage} role="status" hidden></p>
 </form>
 <noscript>
   <p>Le formulaire a besoin de JavaScript.{entreprise.email && ` Vous pouvez aussi nous écrire à ${entreprise.email}.`}</p>
@@ -46,38 +137,100 @@ const cleCaptcha = import.meta.env.PUBLIC_TURNSTILE_SITEKEY;
 <!-- Script du noyau : marque data-noyau, controle a l'identique par npm run check [scripts]. -->
 <script is:inline data-noyau="formulaire">
   (function () {
-    var formulaire = document.querySelector('#formulaire-contact');
-    var message = document.querySelector('#message-formulaire');
-    if (!formulaire || !message) return;
+    if (window.formulairesDuNoyau) return;
+    window.formulairesDuNoyau = true;
     // Un refus que le visiteur peut corriger lui-meme ne doit pas dire « reessayez plus tard ».
     var corrigeables = {
-      'champs-invalides': 'Vérifiez le formulaire : votre nom, une adresse e-mail valide et un message d’au moins 5 caractères.',
+      'champs-invalides': 'Vérifiez le formulaire : les champs obligatoires, l’adresse e-mail, le téléphone et la longueur des textes.',
       captcha: 'La vérification anti-robot n’a pas abouti. Cochez la case de vérification, puis renvoyez.',
+      'fichier-refuse': 'Le fichier joint n’est pas accepté : vérifiez son format et sa taille.',
     };
-    formulaire.addEventListener('submit', async function (evenement) {
-      evenement.preventDefault();
-      var bouton = formulaire.querySelector('button');
-      if (bouton) bouton.setAttribute('disabled', '');
-      var reussi = false;
-      var erreur = '';
-      try {
-        var reponse = await fetch(formulaire.action, {
-          method: 'POST',
-          body: new FormData(formulaire),
-          headers: { Accept: 'application/json' },
+    var libelle = function (champ) {
+      var etiquette = champ && champ.closest('label');
+      return etiquette ? etiquette.firstChild.textContent.trim() : '';
+    };
+    var initialiser = function (formulaire) {
+      var nom = formulaire.dataset.formulaire;
+      var message = formulaire.querySelector('.message-formulaire');
+      var regles = JSON.parse(formulaire.dataset.regles || '[]');
+      var selection = formulaire.dataset.selection ? formulaire.elements[formulaire.dataset.selection] : null;
+      var titres = document.querySelectorAll('[data-formulaire-titre="' + nom + '"]');
+      var sousTitres = document.querySelectorAll('[data-formulaire-sous-titre="' + nom + '"]');
+      titres.forEach(function (t) { t.dataset.original = t.textContent; });
+      sousTitres.forEach(function (t) { t.dataset.original = t.textContent; });
+      var valeur = function (n) {
+        var e = formulaire.elements[n];
+        if (!e) return '';
+        return e.type === 'checkbox' ? (e.checked ? 'on' : '') : e.value;
+      };
+      var remplie = function (si) {
+        return Object.keys(si).every(function (k) { return valeur(k) === si[k]; });
+      };
+      var actualiser = function () {
+        regles.forEach(function (r) {
+          if (remplie(r.si)) Object.keys(r.alors).forEach(function (k) { if (formulaire.elements[k]) formulaire.elements[k].value = r.alors[k]; });
         });
-        var resultat = await reponse.json().catch(function () { return {}; });
-        reussi = reponse.ok && resultat.ok === true;
-        erreur = resultat.erreur || '';
-      } catch (e) {
-        reussi = false;
-      }
-      message.hidden = false;
-      message.dataset.etat = reussi ? 'succes' : 'erreur';
-      message.textContent = (reussi ? formulaire.dataset.merci : corrigeables[erreur] || formulaire.dataset.erreur) || '';
-      if (reussi) formulaire.reset();
-      if (bouton) bouton.removeAttribute('disabled');
-    });
+        formulaire.querySelectorAll('fieldset[data-si]').forEach(function (g) {
+          var visible = remplie(JSON.parse(g.dataset.si));
+          g.hidden = !visible;
+          g.disabled = !visible;
+        });
+        var choisie = selection && selection.options ? selection.options[selection.selectedIndex] : null;
+        titres.forEach(function (t) { t.textContent = (choisie && choisie.dataset.titre) || t.dataset.original; });
+        sousTitres.forEach(function (t) { t.textContent = (choisie && choisie.dataset.sousTitre) || t.dataset.original; });
+      };
+      var depuisAncre = function () {
+        var ancre = formulaire.dataset.ancre;
+        if (!ancre || !selection) return;
+        var prefixe = '#' + ancre + '-';
+        if (location.hash.indexOf(prefixe) !== 0) return;
+        var code = decodeURIComponent(location.hash.slice(prefixe.length));
+        if (!Array.prototype.some.call(selection.options, function (o) { return o.value === code; })) return;
+        selection.value = code;
+        actualiser();
+        formulaire.scrollIntoView({ block: 'start' });
+      };
+      formulaire.querySelectorAll('input[data-page]').forEach(function (e) { e.value = location.pathname; });
+      formulaire.addEventListener('change', actualiser);
+      window.addEventListener('hashchange', depuisAncre);
+      actualiser();
+      depuisAncre();
+
+      formulaire.addEventListener('submit', async function (evenement) {
+        evenement.preventDefault();
+        message.hidden = false;
+        var trop = Array.prototype.find.call(formulaire.querySelectorAll('input[type=file][data-max-mo]'), function (e) {
+          return e.files[0] && e.files[0].size > Number(e.dataset.maxMo) * 1024 * 1024;
+        });
+        if (trop) {
+          message.dataset.etat = 'erreur';
+          message.textContent = 'Le fichier « ' + trop.files[0].name + ' » dépasse ' + trop.dataset.maxMo + ' Mo.';
+          return;
+        }
+        var bouton = formulaire.querySelector('button[type=submit]');
+        if (bouton) bouton.setAttribute('disabled', '');
+        var reussi = false;
+        var resultat = {};
+        try {
+          var reponse = await fetch(formulaire.action, { method: 'POST', body: new FormData(formulaire), headers: { Accept: 'application/json' } });
+          resultat = await reponse.json().catch(function () { return {}; });
+          reussi = reponse.ok && resultat.ok === true;
+        } catch (e) {
+          reussi = false;
+        }
+        message.dataset.etat = reussi ? 'succes' : 'erreur';
+        var champ = resultat.champ ? libelle(formulaire.elements[resultat.champ]) : '';
+        var corrigeable = corrigeables[resultat.erreur];
+        if (corrigeable && champ) corrigeable = 'Vérifiez le champ « ' + champ + ' ». ' + (resultat.erreur === 'fichier-refuse' ? corrigeable : '');
+        message.textContent = (reussi ? formulaire.dataset.merci : corrigeable || formulaire.dataset.erreur) || '';
+        if (reussi) { formulaire.reset(); actualiser(); }
+        if (bouton) bouton.removeAttribute('disabled');
+      });
+    };
+    // Apres le chargement complet : une page peut porter plusieurs formulaires, et ce script ne tourne qu'une fois.
+    var demarrer = function () { document.querySelectorAll('form[data-formulaire]').forEach(initialiser); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer);
+    else demarrer();
   })();
 </script>
 

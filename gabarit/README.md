@@ -113,6 +113,15 @@ Cette section est la plus rentable à maintenir. Chaque piège qui a coûté du 
 - **Vécu** (Groupe HTP, ticket #2) : le contrôle `[scripts]` acceptait n'importe quel script sur une page qui porte `<Formulaire />`. L'accueil de HTP le porte : la session aurait pu y remettre le script du « moteur de recherche » d'origine sans être bloquée. Elle s'en est abstenue par respect de la consigne.
 - **Réflexe** : seuls les scripts du noyau sont admis, marqués `data-noyau` et comparés au texte de `noyau/*.astro` (`scriptsDuNoyau`). Un script de `src/`, même marqué, est refusé. Une fonction qui demande du JavaScript devient un composant du noyau, testé dans l'usine : c'est ainsi qu'est née `<RechercheAgence />`. Elle est testée sur une page d'essai (`tests/fixtures/essai-agences.astro`) par le workflow de l'usine.
 
+### 19. Le formulaire était figé : trois champs, un destinataire
+
+- **Vécu** (Groupe HTP) : le client voulait un formulaire de devis (10 besoins, présélection par page et par adresse, titres qui changent) et un formulaire de candidature (bloc sous-traitant conditionnel, CV en pièce jointe, autre destinataire). La session ne pouvait rien faire : le composant, le serveur et le destinataire étaient fixes et réservés.
+- **Réflexe** : les formulaires sont **décrits** par le client (`src/donnees/formulaires.json`), affichés par `noyau/Formulaire.astro`, et chaque envoi est vérifié par le serveur contre la même description, compilée à chaque build dans `functions/_genere/`. Un champ inconnu, manquant ou trop long est refusé, de même qu'un fichier déguisé (signature vérifiée). Les destinataires restent dans `site.config.json`. Tests :
+  - `test-formulaires.mjs` : la logique pure ;
+  - `tests/formulaires.spec.js`, sur une page d'essai : la page et le serveur ;
+  - le contrôle `[formulaires]` : la description ;
+  - `apres-deploiement` vérifie chaque formulaire en ligne, sans envoyer de mail.
+
 ## Les commandes
 
 | Commande client | Script | Touche le site en ligne |

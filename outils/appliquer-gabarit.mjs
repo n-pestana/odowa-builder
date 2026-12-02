@@ -17,7 +17,7 @@ if (!site || !existsSync(join(site, 'site.config.json'))) {
 }
 
 const DU_CLIENT = ['src', 'public', 'site.config.json', '.github/CODEOWNERS', '.gabarit-version'];
-const IGNORES = ['.git', 'node_modules', 'dist', '.astro', '.wrangler', '.rapports', 'test-results'];
+const IGNORES = ['.git', 'node_modules', 'dist', '.astro', '.wrangler', '.rapports', 'test-results', 'functions/_genere'];
 const protege = (rel, liste) => liste.some((p) => rel === p || rel.startsWith(p + '/'));
 
 function lister(racine, rel = '') {

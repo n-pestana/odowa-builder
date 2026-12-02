@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chargerDestinataires, chargerFormulaires } from './noyau/formulaires.mjs';
 
 const config = JSON.parse(readFileSync(new URL('./site.config.json', import.meta.url), 'utf8'));
 
@@ -28,6 +29,22 @@ const sitemapXml = {
   hooks: { 'astro:build:done': ({ dir }) => copyFileSync(new URL('sitemap-index.xml', dir), new URL('sitemap.xml', dir)) },
 };
 
+// Formulaires : la description (src/donnees/formulaires.json) et les destinataires (site.config.json)
+// sont compiles pour le serveur, qui verifie chaque envoi contre eux (functions/api/contact.js).
+const formulairesServeur = {
+  name: 'formulaires-serveur',
+  hooks: {
+    'astro:config:setup': () => {
+      const racine = new URL('./', import.meta.url).pathname;
+      mkdirSync(new URL('./functions/_genere/', import.meta.url), { recursive: true });
+      writeFileSync(
+        new URL('./functions/_genere/formulaires.json', import.meta.url),
+        JSON.stringify({ formulaires: chargerFormulaires(racine), destinataires: chargerDestinataires(racine) }),
+      );
+    },
+  },
+};
+
 // robots.txt vient du noyau (reserve, mis a jour chez les clients), pas de src/pages/.
 const robots = {
   name: 'robots-du-noyau',
@@ -39,5 +56,5 @@ export default defineConfig({
   site: config.urlProd,
   trailingSlash: 'always',
   build: { format: 'directory' },
-  integrations: [sitemap({ filter: (page) => !page.includes('/404') }), enTetes, robots, sitemapXml],
+  integrations: [sitemap({ filter: (page) => !page.includes('/404') }), enTetes, robots, sitemapXml, formulairesServeur],
 });

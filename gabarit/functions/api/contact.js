@@ -1,13 +1,21 @@
-// Formulaire de contact (Cloudflare Pages Function).
+// Formulaires du site (Cloudflare Pages Function) : un seul point d'envoi pour tous les formulaires.
+// Chaque envoi est verifie contre SA description (noyau/formulaires.mjs), compilee a chaque build
+// dans functions/_genere/formulaires.json : un champ inconnu, manquant, trop long ou un fichier
+// deguise est refuse avant tout envoi de mail.
 //
 // Variables a definir dans Cloudflare Pages (voir INSTALLATION.md du depot usine) :
-//   CONTACT_MODE        "simulation" = ne rien envoyer (tests locaux et CI)
-//   CONTACT_EMAIL       destinataire reel (le client)
+//   CONTACT_MODE        "simulation" = verifier sans rien envoyer (tests locaux et CI)
+//   CONTACT_EMAIL       destinataire par defaut (le client) ; un formulaire peut avoir le sien
+//                       dans site.config.json ("destinataires"), reserve a Nicolas
 //   CONTACT_EXPEDITEUR  adresse d'expedition validee chez le fournisseur de mail
 //   RESEND_API_KEY      cle du fournisseur de mail (Resend)
 //   TURNSTILE_SECRET    cle secrete du captcha (facultatif)
 //   CONTACT_JETON_TEST  secret partage avec la CI pour le test apres deploiement
 //   CONTACT_EMAIL_TEST  boite qui recoit les envois de test (jamais le client)
+// En-tetes de test (avec CONTACT_JETON_TEST) : x-test-contact ; x-test-envoi: non = verifier sans envoyer.
+
+import donnees from '../_genere/formulaires.json';
+import { champsAplatis, construireMail, nomPieceJointe, validerEnvoi } from '../../noyau/formulaires-commun.mjs';
 
 const reponse = (corps, statut = 200) =>
   new Response(JSON.stringify(corps), {
@@ -15,26 +23,41 @@ const reponse = (corps, statut = 200) =>
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
   });
 
-const emailValide = (valeur) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valeur);
+const enBase64 = (octets) => {
+  let binaire = '';
+  for (let i = 0; i < octets.length; i += 0x8000) binaire += String.fromCharCode(...octets.subarray(i, i + 0x8000));
+  return btoa(binaire);
+};
 
 export async function onRequestPost({ request, env }) {
-  let champs;
+  let donneesRecues;
   try {
-    champs = Object.fromEntries(await request.formData());
+    donneesRecues = await request.formData();
   } catch {
     return reponse({ ok: false, erreur: 'requete-illisible' }, 400);
   }
 
-  const nom = String(champs.nom ?? '').trim();
-  const email = String(champs.email ?? '').trim();
-  const message = String(champs.message ?? '').trim();
+  const recus = {};
+  const fichiers = {};
+  for (const [nom, valeur] of donneesRecues.entries()) {
+    if (typeof valeur === 'string') recus[nom] = valeur;
+    else if (valeur.size > 0) fichiers[nom] = valeur;
+  }
+
+  const nomFormulaire = String(recus.formulaire ?? 'contact');
+  const formulaire = donnees.formulaires[nomFormulaire];
+  if (!formulaire) return reponse({ ok: false, erreur: 'formulaire-inconnu' }, 422);
 
   // Champ piege : un robot le remplit, un humain ne le voit pas.
-  if (String(champs.site_web ?? '') !== '') return reponse({ ok: true });
+  if (String(recus.site_web ?? '') !== '') return reponse({ ok: true });
 
-  if (!nom || !emailValide(email) || message.length < 5 || message.length > 5000) {
-    return reponse({ ok: false, erreur: 'champs-invalides' }, 422);
+  const descriptionsFichiers = {};
+  for (const [nom, f] of Object.entries(fichiers)) {
+    descriptionsFichiers[nom] = { name: f.name, size: f.size, octets: new Uint8Array(await f.slice(0, 8).arrayBuffer()) };
   }
+  const verifie = validerEnvoi(formulaire, recus, descriptionsFichiers);
+  if (verifie.erreur) return reponse({ ok: false, erreur: verifie.erreur, champ: verifie.champ }, 422);
+  const { valeurs, piecesJointes } = verifie;
 
   const estTest =
     Boolean(env.CONTACT_JETON_TEST) && request.headers.get('x-test-contact') === env.CONTACT_JETON_TEST;
@@ -44,19 +67,30 @@ export async function onRequestPost({ request, env }) {
   if (!estTest && env.TURNSTILE_SECRET) {
     const verification = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
-      body: new URLSearchParams({
-        secret: env.TURNSTILE_SECRET,
-        response: String(champs['cf-turnstile-response'] ?? ''),
-      }),
+      body: new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: String(recus['cf-turnstile-response'] ?? '') }),
     });
     const resultat = await verification.json().catch(() => ({}));
     if (!resultat.success) return reponse({ ok: false, erreur: 'captcha' }, 403);
   }
 
-  const destinataire = estTest ? env.CONTACT_EMAIL_TEST : env.CONTACT_EMAIL;
+  const champs = champsAplatis(formulaire);
+  const nomsFichiers = {};
+  const attachments = [];
+  for (const { champ, extension } of piecesJointes) {
+    const description = champs.find((c) => c.nom === champ);
+    nomsFichiers[champ] = nomPieceJointe(description, formulaire, valeurs, extension);
+    attachments.push({ filename: nomsFichiers[champ], content: enBase64(new Uint8Array(await fichiers[champ].arrayBuffer())) });
+  }
+  const date = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' }).format(new Date());
+  const { objet, texte } = construireMail(formulaire, valeurs, { date, nomsFichiers });
+
+  if (estTest && request.headers.get('x-test-envoi') === 'non') return reponse({ ok: true, mode: 'verifie', objet });
+
+  const destinataire = estTest ? env.CONTACT_EMAIL_TEST : donnees.destinataires[nomFormulaire] ?? env.CONTACT_EMAIL;
   if (!destinataire || !env.CONTACT_EXPEDITEUR || !env.RESEND_API_KEY) {
     return reponse({ ok: false, erreur: 'configuration-manquante' }, 500);
   }
+  const repondreA = valeurs[champs.find((c) => c.type === 'email')?.nom];
 
   const envoi = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -64,9 +98,10 @@ export async function onRequestPost({ request, env }) {
     body: JSON.stringify({
       from: env.CONTACT_EXPEDITEUR,
       to: [destinataire],
-      reply_to: email,
-      subject: `${estTest ? '[TEST] ' : ''}Message du site - ${nom}`,
-      text: `Nom : ${nom}\nE-mail : ${email}\n\n${message}`,
+      ...(repondreA ? { reply_to: repondreA } : {}),
+      subject: `${estTest ? '[TEST] ' : ''}${objet}`,
+      text: texte,
+      ...(attachments.length ? { attachments } : {}),
     }),
   });
 

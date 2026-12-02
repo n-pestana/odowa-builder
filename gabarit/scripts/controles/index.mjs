@@ -10,9 +10,10 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'node-html-parser';
+import { CONTACT, chargerDestinataires, verifierFormulaires } from '../../noyau/formulaires.mjs';
 
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
 const POIDS_MAX_IMAGE = 400 * 1024;
@@ -344,6 +345,20 @@ function controlerTout({ dossier, urlProd, mode, sources, pagesEnLigne, noyau })
       if (toutesLesPages.includes(ancienne) || redirigees.has(ancienne) || redirigees.has(ancienne.replace(/\/$/, ''))) continue;
       signaler('redirections', ancienne, `Page du site en ligne supprimee sans redirection : ajouter "${ancienne} /nouvelle-adresse/ 301" dans public/_redirects.`);
     }
+  }
+
+  // Formulaires : description du client (src/donnees/formulaires.json) et destinataires (site.config.json).
+  if (sources) {
+    const racineSite = dirname(sources);
+    let problemesFormulaires;
+    try {
+      const description = join(sources, 'donnees', 'formulaires.json');
+      const duClient = existsSync(description) ? JSON.parse(readFileSync(description, 'utf8')) : {};
+      problemesFormulaires = verifierFormulaires({ contact: CONTACT, ...duClient }, chargerDestinataires(racineSite));
+    } catch (erreur) {
+      problemesFormulaires = [`src/donnees/formulaires.json illisible : ${erreur.message}`];
+    }
+    for (const p of problemesFormulaires) signaler('formulaires', 'src/donnees/formulaires.json', p);
   }
 
   // Sources (src/) : une seule source pour les coordonnees, une seule pour les couleurs.

@@ -45,6 +45,17 @@ const pagesHtml = (d) => readdirSync(d, { recursive: true }).map(String).filter(
 // Les sabotages des sources (src/) portent sur une copie : d/__src
 const source = (d, fichier) => join(d, '__src', fichier);
 
+const FORMULAIRE_VALIDE = {
+  selection: 'besoin',
+  ancre: 'devis',
+  objet: 'Devis - {besoin} - {nom}',
+  champs: [
+    { nom: 'besoin', type: 'liste', libelle: 'Votre besoin', choix: [{ code: 'a', libelle: 'A' }, 'B'] },
+    { nom: 'nom', type: 'texte', libelle: 'Nom', obligatoire: true },
+    { nom: 'email', type: 'email', libelle: 'E-mail', obligatoire: true },
+  ],
+};
+
 const sabotages = [
   {
     nom: 'titre supprime',
@@ -272,6 +283,24 @@ const sabotages = [
     appliquer: (d) => appendFileSync(source(d, 'pages/contact.astro'), '\n<style>p { color: #ff0000; }</style>\n'),
   },
   {
+    nom: 'formulaire decrit avec un champ de type inconnu',
+    attendu: { controle: 'formulaires' },
+    appliquer: (d) => writeFileSync(source(d, 'donnees/formulaires.json'), JSON.stringify({ devis: { champs: [{ nom: 'nom', type: 'date', libelle: 'Nom' }, { nom: 'email', type: 'email', libelle: 'E-mail' }] } })),
+  },
+  {
+    nom: 'formulaire sans destinataire dans site.config.json',
+    attendu: { controle: 'formulaires' },
+    appliquer: (d) => writeFileSync(source(d, 'donnees/formulaires.json'), JSON.stringify({ devis: FORMULAIRE_VALIDE })),
+  },
+  {
+    nom: 'condition sur un choix qui n\'existe pas',
+    attendu: { controle: 'formulaires' },
+    appliquer: (d) => {
+      writeFileSync(join(d, 'site.config.json'), JSON.stringify({ destinataires: { devis: 'devis@essai.test' } }));
+      writeFileSync(source(d, 'donnees/formulaires.json'), JSON.stringify({ devis: { ...FORMULAIRE_VALIDE, regles: [{ si: { besoin: 'inexistant' }, alors: { besoin: 'a' } }] } }));
+    },
+  },
+  {
     nom: 'cle secrete dans les sources',
     attendu: { controle: 'secrets', page: 'src/pages/index.md' },
     appliquer: (d) => appendFileSync(source(d, 'pages/index.md'), `\nre_${'B'.repeat(24)}\n`),
@@ -290,6 +319,14 @@ const autorises = [
     nom: 'script de la recherche d\'agence, tel que dans le noyau',
     controles: ['scripts'],
     appliquer: (d) => ajouter(d, AUTRE, `<script data-noyau="recherche-agence">${SCRIPTS_NOYAU.get('recherche-agence').texte}</script>`),
+  },
+  {
+    nom: 'formulaire decrit avec son destinataire',
+    controles: ['formulaires'],
+    appliquer: (d) => {
+      writeFileSync(join(d, 'site.config.json'), JSON.stringify({ destinataires: { devis: 'devis@essai.test' } }));
+      writeFileSync(source(d, 'donnees/formulaires.json'), JSON.stringify({ devis: FORMULAIRE_VALIDE }));
+    },
   },
   {
     nom: 'espace insecable avant la ponctuation',

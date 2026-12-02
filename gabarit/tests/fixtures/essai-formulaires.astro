@@ -1,0 +1,15 @@
+---
+// Page d'essai des formulaires configurables : copiee dans src/pages/ par le workflow de l'usine
+// (avec tests/fixtures/formulaires.json), jamais livree a un client.
+import Base from '../layouts/Base.astro';
+import Formulaire from '../../noyau/Formulaire.astro';
+---
+
+<Base title="Essai des formulaires configurables" description="Page d'essai des formulaires décrits par des données, utilisée par les tests de l'usine uniquement.">
+  <h1>Essai des formulaires</h1>
+  <h2 data-formulaire-titre="devis">Demander un devis</h2>
+  <p data-formulaire-sous-titre="devis">Réponse en deux heures.</p>
+  <Formulaire nom="devis" selection="graffiti" />
+  <h2>Candidater</h2>
+  <Formulaire nom="candidature" />
+</Base>
