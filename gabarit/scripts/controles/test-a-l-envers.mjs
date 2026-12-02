@@ -7,11 +7,13 @@ import { appendFileSync, cpSync, mkdtempSync, readdirSync, readFileSync, renameS
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { controler } from './index.mjs';
+import { controler, scriptsDuNoyau } from './index.mjs';
 
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
 const DIST = join(RACINE, 'dist');
 const SRC = join(RACINE, 'src');
+const NOYAU = join(RACINE, 'noyau');
+const SCRIPTS_NOYAU = scriptsDuNoyau(NOYAU);
 const config = JSON.parse(readFileSync(join(RACINE, 'site.config.json'), 'utf8'));
 
 // Les pages sabotees sont prises dans le site REEL du client, jamais dans le site d'exemple
@@ -169,6 +171,16 @@ const sabotages = [
     appliquer: (d) => ajouter(d, AUTRE, '<script>console.log(1)</script>'),
   },
   {
+    nom: 'script hors noyau sur la page du formulaire',
+    attendu: { controle: 'scripts' },
+    appliquer: (d) => ajouter(d, FORMULAIRE ?? AUTRE, '<script>console.log(1)</script>'),
+  },
+  {
+    nom: 'faux script du noyau (marque, contenu different)',
+    attendu: { controle: 'scripts', page: A },
+    appliquer: (d) => ajouter(d, AUTRE, '<script data-noyau="formulaire">console.log(1)</script>'),
+  },
+  {
     nom: 'champ de formulaire sans libelle',
     attendu: { controle: 'formulaire-libelles', page: T },
     appliquer: (d) => ajouter(d, TROISIEME, '<input name="societe" type="text">'),
@@ -272,7 +284,12 @@ const autorises = [
     nom: 'captcha du formulaire (seul domaine exterieur admis)',
     controles: ['ressources-externes', 'scripts'],
     applicable: FORMULAIRE !== null, // le captcha n'est admis que sur la page du formulaire
-    appliquer: (d) => ajouter(d, FORMULAIRE, '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>'),
+    appliquer: (d) => ajouter(d, FORMULAIRE, '<script data-noyau="captcha" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>'),
+  },
+  {
+    nom: 'script de la recherche d\'agence, tel que dans le noyau',
+    controles: ['scripts'],
+    appliquer: (d) => ajouter(d, AUTRE, `<script data-noyau="recherche-agence">${SCRIPTS_NOYAU.get('recherche-agence').texte}</script>`),
   },
   {
     nom: 'espace insecable avant la ponctuation',
@@ -312,11 +329,11 @@ function copier() {
   return copie;
 }
 const controlerCopie = (copie, pagesEnLigne = null) =>
-  controler({ dossier: copie, urlProd: config.urlProd, mode: 'prod', sources: join(copie, '__src'), pagesEnLigne }).problemes
+  controler({ dossier: copie, urlProd: config.urlProd, mode: 'prod', sources: join(copie, '__src'), pagesEnLigne, noyau: NOYAU }).problemes
     // la copie des sources vit dans la copie du site : ses fichiers n'en font pas partie
     .filter((p) => !p.page.startsWith('/__src'));
 
-const reference = controler({ dossier: DIST, urlProd: config.urlProd, mode: 'prod', sources: SRC, pagesEnLigne: ['/'] });
+const reference = controler({ dossier: DIST, urlProd: config.urlProd, mode: 'prod', sources: SRC, pagesEnLigne: ['/'], noyau: NOYAU });
 if (reference.problemes.length > 0) {
   console.log('Impossible de tester a l\'envers : le build de depart n\'est pas vert. Lancer "npm run check".');
   process.exit(1);

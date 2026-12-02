@@ -49,6 +49,14 @@ jobs:
           sed -i '/"lien": "\/contact\/"/d; s/"lien": "\/" },/"lien": "\/" }/' src/donnees/entreprise.json
           sed -i 's#<p><a href="/contact/">Nous écrire</a></p>##' src/pages/index.astro
           npm run build && npm run check && npm run check:envers
+      # Composant du noyau sans page dans le gabarit : on l'essaie sur une page d'essai.
+      - name: Recherche d'agence (page d'essai)
+        run: |
+          git checkout -- . && git clean -fdq src public
+          cp tests/fixtures/essai-agences.astro src/pages/
+          npm run build
+          npx playwright test -g "agence"
+          rm src/pages/essai-agences.astro
       - name: Conserver les captures d'écran
         if: always()
         uses: actions/upload-artifact@v4

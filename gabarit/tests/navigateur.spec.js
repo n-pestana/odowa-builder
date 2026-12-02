@@ -73,6 +73,54 @@ test('sur téléphone, tout le menu est accessible', async ({ page: onglet }, in
   }
 });
 
+// --- Recherche d'agence du noyau (<RechercheAgence />) : seulement si une page la porte ---
+const RECHERCHE = pages.find((p) => readFileSync(join(DIST, p.slice(1), 'index.html'), 'utf8').includes('class="recherche-agence"')) ?? null;
+const avecRecherche = () => test.skip(RECHERCHE === null, 'aucune page ne porte <RechercheAgence /> : tests sans objet');
+// Un code postal valide pour un departement : "60" -> "60000", "2A" -> "20000", "2B" -> "20200", "971" -> "97100".
+const codePostal = (dep) => (dep === '2A' ? '20000' : dep === '2B' ? '20200' : dep.length === 3 ? `${dep}00` : `${dep}000`);
+const agencesDeLaPage = async (onglet) =>
+  JSON.parse((await onglet.locator('form.recherche-agence').first().getAttribute('data-agences')) ?? '[]').filter((a) => a.d.length > 0);
+
+test('recherche d\'agence : un code postal mène à l\'agence du département', async ({ page: onglet }) => {
+  avecRecherche();
+  await onglet.goto(RECHERCHE);
+  const [agence] = await agencesDeLaPage(onglet);
+  expect(agence, 'aucune agence avec des départements').toBeTruthy();
+  await onglet.locator('form.recherche-agence input').first().fill(codePostal(agence.d[0]));
+  await onglet.locator('form.recherche-agence button').first().click();
+  await onglet.waitForURL((url) => url.pathname === agence.l);
+});
+
+test('recherche d\'agence : le nom de la ville de l\'agence y mène aussi', async ({ page: onglet }) => {
+  avecRecherche();
+  await onglet.goto(RECHERCHE);
+  const [agence] = await agencesDeLaPage(onglet);
+  await onglet.locator('form.recherche-agence input').first().fill(agence.v.toUpperCase());
+  await onglet.locator('form.recherche-agence button').first().click();
+  await onglet.waitForURL((url) => url.pathname === agence.l);
+});
+
+test('recherche d\'agence : un secteur non couvert affiche un message, sans quitter la page', async ({ page: onglet }) => {
+  avecRecherche();
+  await onglet.goto(RECHERCHE);
+  await onglet.locator('form.recherche-agence input').first().fill('00000');
+  await onglet.locator('form.recherche-agence button').first().click();
+  await expect(onglet.locator('.recherche-agence__message').first()).toHaveText(/Aucune agence/);
+  expect(new URL(onglet.url()).pathname).toBe(RECHERCHE);
+});
+
+test('recherche d\'agence : sans JavaScript, le formulaire mène à la liste des agences', async ({ browser }) => {
+  avecRecherche();
+  const contexte = await browser.newContext({ javaScriptEnabled: false });
+  const onglet = await contexte.newPage();
+  await onglet.goto(test.info().project.use.baseURL + RECHERCHE);
+  const liste = await onglet.locator('form.recherche-agence').first().getAttribute('data-liste');
+  await onglet.locator('form.recherche-agence input').first().fill('60000');
+  await onglet.locator('form.recherche-agence button').first().click();
+  await onglet.waitForURL((url) => url.pathname === liste);
+  await contexte.close();
+});
+
 test('le menu mène à des pages qui existent', async ({ page: onglet }) => {
   await onglet.goto('/');
   const liens = await onglet.locator('header nav a').evaluateAll((elements) => elements.map((a) => a.getAttribute('href')));

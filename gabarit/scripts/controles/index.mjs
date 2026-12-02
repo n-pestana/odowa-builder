@@ -64,14 +64,32 @@ const domaine = (url) => {
   }
 };
 
-export function controler({ dossier, urlProd, mode = 'prod', seulement = null, sources = null, pagesEnLigne = null }) {
-  const resultat = controlerTout({ dossier, urlProd, mode, sources, pagesEnLigne });
+// Scripts du noyau : <script is:inline data-noyau="nom"> dans noyau/*.astro. Seuls eux sont admis
+// dans le site, A L'IDENTIQUE (texte) ou avec la meme adresse (src) : un script ecrit dans src/,
+// meme marque data-noyau, est refuse.
+const espaces = (t) => t.replace(/\s+/g, ' ').trim();
+export function scriptsDuNoyau(dossierNoyau) {
+  const admis = new Map();
+  if (!dossierNoyau || !existsSync(dossierNoyau)) return admis;
+  for (const f of readdirSync(dossierNoyau).filter((n) => n.endsWith('.astro'))) {
+    const source = readFileSync(join(dossierNoyau, f), 'utf8');
+    for (const m of source.matchAll(/<script\b([^>]*\bdata-noyau="([^"]+)"[^>]*?)(\/>|>([\s\S]*?)<\/script>)/g)) {
+      const src = m[1].match(/\bsrc="([^"]+)"/)?.[1] ?? null;
+      admis.set(m[2], { src, texte: src ? null : espaces(m[4] ?? '') });
+    }
+  }
+  return admis;
+}
+
+export function controler({ dossier, urlProd, mode = 'prod', seulement = null, sources = null, pagesEnLigne = null, noyau = null }) {
+  const resultat = controlerTout({ dossier, urlProd, mode, sources, pagesEnLigne, noyau });
   if (!seulement) return resultat;
   // 'build' (dist/ absent) n'est jamais filtre : sans site construit, rien n'est controle.
   return { ...resultat, problemes: resultat.problemes.filter((p) => p.controle === 'build' || seulement.includes(p.controle)) };
 }
 
-function controlerTout({ dossier, urlProd, mode, sources, pagesEnLigne }) {
+function controlerTout({ dossier, urlProd, mode, sources, pagesEnLigne, noyau }) {
+  const admis = scriptsDuNoyau(noyau);
   const problemes = [];
   const signaler = (controle, page, detail) => problemes.push({ controle, page, detail });
 
@@ -188,11 +206,17 @@ function controlerTout({ dossier, urlProd, mode, sources, pagesEnLigne }) {
       }
     }
 
-    // JavaScript : seulement les donnees structurees, et le formulaire du noyau (<Formulaire />).
-    const avecFormulaire = Boolean(html.querySelector('form#formulaire-contact'));
+    // JavaScript : seulement les donnees structurees et les scripts du noyau, a l'identique.
     for (const script of html.querySelectorAll('script')) {
       if (script.getAttribute('type') === 'application/ld+json') continue;
-      if (!avecFormulaire) signaler('scripts', page, 'Script sur une page sans formulaire : le site reste sans JavaScript, sauf le formulaire de contact.');
+      const nom = script.getAttribute('data-noyau');
+      const attendu = nom ? admis.get(nom) : null;
+      const conforme = attendu && (attendu.src ? script.getAttribute('src') === attendu.src : !script.getAttribute('src') && espaces(script.text) === attendu.texte);
+      if (!conforme) {
+        signaler('scripts', page, nom && attendu
+          ? `Script "${nom}" different de celui du noyau : le site n'execute que les scripts du noyau, tels quels.`
+          : 'Script hors noyau : le site reste sans JavaScript, sauf les composants du noyau (<Formulaire />, <RechercheAgence />). Demander a Nicolas.');
+      }
     }
 
     // Accessibilite : champs de formulaire avec un libelle, liens avec un texte qui dit ou ils menent.
@@ -368,7 +392,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } catch {
     /* pas de branche du site en ligne ici */
   }
-  const { problemes, pages } = controler({ dossier: join(RACINE, 'dist'), urlProd: config.urlProd, mode, seulement, sources: join(RACINE, 'src'), pagesEnLigne });
+  const { problemes, pages } = controler({ dossier: join(RACINE, 'dist'), urlProd: config.urlProd, mode, seulement, sources: join(RACINE, 'src'), pagesEnLigne, noyau: join(RACINE, 'noyau') });
   const portee = seulement ? `, controles : ${seulement.join(', ')}` : '';
   if (!pagesEnLigne && (!seulement || seulement.includes('redirections'))) console.log('NON VERIFIE - redirections : pages du site en ligne inconnues ici (usine, ou pas de origin/main).');
 

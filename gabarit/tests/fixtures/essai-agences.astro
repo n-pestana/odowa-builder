@@ -1,0 +1,15 @@
+---
+// Page d'essai de <RechercheAgence /> : copiee dans src/pages/ par le workflow de l'usine
+// (etape « Recherche d'agence »), jamais livree a un client.
+import Base from '../layouts/Base.astro';
+import RechercheAgence from '../../noyau/RechercheAgence.astro';
+const agences = [
+  { ville: 'Senlis', lien: '/contact/', departements: ['60', '95'], villes: ['Chantilly'] },
+  { ville: 'Ajaccio', lien: '/mentions-legales/', departements: ['2A'] },
+];
+---
+
+<Base title="Essai de la recherche d'agence" description="Page d'essai du composant de recherche d'agence du noyau, utilisée par les tests de l'usine uniquement.">
+  <h1>Trouver une agence</h1>
+  <RechercheAgence agences={agences} liste="/" standard="01 00 00 00 00" />
+</Base>

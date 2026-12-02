@@ -1,0 +1,79 @@
+---
+// NOYAU (reserve a Nicolas, mis a jour chez les clients) : « Votre ville ou code postal »
+// -> page de l'agence qui couvre ce departement. Pour les clients a plusieurs agences.
+//
+//   <RechercheAgence agences={liste} liste="/agences/" standard="01 23 45 67 89" />
+//
+// agences : [{ ville, lien, departements: ["60", "95", "2A", "971"], villes?: ["Chantilly"] }]
+//   (donnees du client, en general dans src/donnees/ ; departements = numeros INSEE)
+// liste   : page qui liste toutes les agences. Sans JavaScript, le formulaire y mene : rien ne casse.
+// standard: numero affiche quand aucune agence ne couvre la saisie (facultatif).
+// L'apparence se regle dans src/layouts/Base.astro (.recherche-agence, label, input, button).
+
+interface Agence {
+  ville: string;
+  lien: string;
+  departements: string[];
+  villes?: string[];
+}
+interface Props {
+  agences: Agence[];
+  liste: string;
+  standard?: string;
+  libelle?: string;
+  bouton?: string;
+}
+const { agences, liste, standard = '', libelle = 'Votre ville ou code postal', bouton = 'Trouver mon agence' } = Astro.props;
+const donnees = JSON.stringify(agences.map((a) => ({ v: a.ville, l: a.lien, d: a.departements ?? [], a: a.villes ?? [] })));
+---
+
+<form class="recherche-agence" action={liste} method="get" data-agences={donnees} data-standard={standard} data-liste={liste}>
+  <label for="recherche-agence-saisie">{libelle}</label>
+  <input id="recherche-agence-saisie" name="q" type="text" autocomplete="postal-code" required />
+  <button type="submit">{bouton}</button>
+  <p class="recherche-agence__message" role="status" hidden></p>
+</form>
+
+<!-- Script du noyau : marque data-noyau, controle a l'identique par npm run check [scripts]. -->
+<script is:inline data-noyau="recherche-agence">
+  (function () {
+    var formulaires = document.querySelectorAll('form.recherche-agence');
+    var simplifier = function (texte) {
+      return String(texte).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    };
+    // Code postal ou numero de departement -> departement INSEE (Corse et outre-mer compris).
+    var departement = function (saisie) {
+      var s = saisie.replace(/\s/g, '').toUpperCase();
+      if (/^(2A|2B)$/.test(s)) return s;
+      if (/^\d{5}$/.test(s)) {
+        if (s.slice(0, 2) === '20') return Number(s) < 20200 ? '2A' : '2B';
+        if (s.slice(0, 2) === '97' || s.slice(0, 2) === '98') return s.slice(0, 3);
+        return s.slice(0, 2);
+      }
+      if (/^\d{2,3}$/.test(s)) return s;
+      return null;
+    };
+    formulaires.forEach(function (formulaire) {
+      var agences = JSON.parse(formulaire.dataset.agences || '[]');
+      var message = formulaire.querySelector('.recherche-agence__message');
+      formulaire.addEventListener('submit', function (evenement) {
+        evenement.preventDefault();
+        var saisie = formulaire.querySelector('input').value.trim();
+        var dep = departement(saisie);
+        var nom = simplifier(saisie);
+        var trouvee = agences.find(function (a) {
+          if (dep) return a.d.indexOf(dep) !== -1;
+          return simplifier(a.v) === nom || a.a.some(function (v) { return simplifier(v) === nom; });
+        });
+        if (trouvee) {
+          window.location.href = trouvee.l;
+          return;
+        }
+        message.hidden = false;
+        message.textContent = dep
+          ? 'Aucune agence ne couvre encore ce secteur.' + (formulaire.dataset.standard ? ' Appelez le standard au ' + formulaire.dataset.standard + '.' : '')
+          : 'Ville non reconnue : essayez avec votre code postal.';
+      });
+    });
+  })();
+</script>

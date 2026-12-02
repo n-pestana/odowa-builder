@@ -108,6 +108,11 @@ Cette section est la plus rentable à maintenir. Chaque piège qui a coûté du 
 - **Vécu** (site Tymea du pilote, refonte faite en session) : sur téléphone, le menu défilait de côté. « Handicap », « Résultats » et « Contact » étaient hors de l'écran, sans bouton de menu. Les tests navigateur passaient, parce qu'ils vérifiaient seulement que le menu existait.
 - **Réflexe** : le test « sur téléphone, tout le menu est accessible » mesure chaque lien. Il doit être dans l'écran, tout de suite ou après un bouton de menu (`summary`, `button`, `aria-expanded`). La règle « Mobile d'abord » de `CLAUDE.md` impose des liens empilés ou un `<details>` sans JavaScript.
 
+### 18. Un script était admis sur toute page portant le formulaire
+
+- **Vécu** (Groupe HTP, ticket #2) : le contrôle `[scripts]` acceptait n'importe quel script sur une page qui porte `<Formulaire />`. L'accueil de HTP le porte : la session aurait pu y remettre le script du « moteur de recherche » d'origine sans être bloquée. Elle s'en est abstenue par respect de la consigne.
+- **Réflexe** : seuls les scripts du noyau sont admis, marqués `data-noyau` et comparés au texte de `noyau/*.astro` (`scriptsDuNoyau`). Un script de `src/`, même marqué, est refusé. Une fonction qui demande du JavaScript devient un composant du noyau, testé dans l'usine : c'est ainsi qu'est née `<RechercheAgence />`. Elle est testée sur une page d'essai (`tests/fixtures/essai-agences.astro`) par le workflow de l'usine.
+
 ## Les commandes
 
 | Commande client | Script | Touche le site en ligne |

@@ -41,42 +41,44 @@ const cleCaptcha = import.meta.env.PUBLIC_TURNSTILE_SITEKEY;
   <p>Le formulaire a besoin de JavaScript.{entreprise.email && ` Vous pouvez aussi nous écrire à ${entreprise.email}.`}</p>
 </noscript>
 
-{cleCaptcha && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />}
+{cleCaptcha && <script is:inline data-noyau="captcha" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />}
 
-<script>
-  const formulaire = document.querySelector<HTMLFormElement>('#formulaire-contact');
-  const message = document.querySelector<HTMLElement>('#message-formulaire');
-
-  formulaire?.addEventListener('submit', async (evenement) => {
-    evenement.preventDefault();
+<!-- Script du noyau : marque data-noyau, controle a l'identique par npm run check [scripts]. -->
+<script is:inline data-noyau="formulaire">
+  (function () {
+    var formulaire = document.querySelector('#formulaire-contact');
+    var message = document.querySelector('#message-formulaire');
     if (!formulaire || !message) return;
-    const bouton = formulaire.querySelector('button');
-    bouton?.setAttribute('disabled', '');
-    let reussi = false;
-    let erreur = '';
-    try {
-      const reponse = await fetch(formulaire.action, {
-        method: 'POST',
-        body: new FormData(formulaire),
-        headers: { Accept: 'application/json' },
-      });
-      const resultat = await reponse.json().catch(() => ({}));
-      reussi = reponse.ok && resultat.ok === true;
-      erreur = resultat.erreur ?? '';
-    } catch {
-      reussi = false;
-    }
-    message.hidden = false;
-    message.dataset.etat = reussi ? 'succes' : 'erreur';
     // Un refus que le visiteur peut corriger lui-meme ne doit pas dire « reessayez plus tard ».
-    const corrigeables: Record<string, string> = {
+    var corrigeables = {
       'champs-invalides': 'Vérifiez le formulaire : votre nom, une adresse e-mail valide et un message d’au moins 5 caractères.',
       captcha: 'La vérification anti-robot n’a pas abouti. Cochez la case de vérification, puis renvoyez.',
     };
-    message.textContent = (reussi ? formulaire.dataset.merci : corrigeables[erreur] ?? formulaire.dataset.erreur) ?? '';
-    if (reussi) formulaire.reset();
-    bouton?.removeAttribute('disabled');
-  });
+    formulaire.addEventListener('submit', async function (evenement) {
+      evenement.preventDefault();
+      var bouton = formulaire.querySelector('button');
+      if (bouton) bouton.setAttribute('disabled', '');
+      var reussi = false;
+      var erreur = '';
+      try {
+        var reponse = await fetch(formulaire.action, {
+          method: 'POST',
+          body: new FormData(formulaire),
+          headers: { Accept: 'application/json' },
+        });
+        var resultat = await reponse.json().catch(function () { return {}; });
+        reussi = reponse.ok && resultat.ok === true;
+        erreur = resultat.erreur || '';
+      } catch (e) {
+        reussi = false;
+      }
+      message.hidden = false;
+      message.dataset.etat = reussi ? 'succes' : 'erreur';
+      message.textContent = (reussi ? formulaire.dataset.merci : corrigeables[erreur] || formulaire.dataset.erreur) || '';
+      if (reussi) formulaire.reset();
+      if (bouton) bouton.removeAttribute('disabled');
+    });
+  })();
 </script>
 
 <style>
