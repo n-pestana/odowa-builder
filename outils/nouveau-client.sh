@@ -193,7 +193,7 @@ JS
   [[ -z "${CONTACT_EXPEDITEUR:-}" ]] && manuel "CONTACT_EXPEDITEUR est vide dans config.env : le formulaire ne pourra pas envoyer de mail"
   [[ "$DOMAINE" == *.pages.dev ]] || manuel "Brancher le domaine $DOMAINE sur le projet Pages $PROJET (DNS)"
 fi
-[[ -z "$EMAIL_CLIENT" ]] && manuel "Aucun --email-client : les messages du formulaire en ligne arrivent chez toi. Mettre CONTACT_EMAIL a l'adresse du client dans Cloudflare (Production)"
+[[ -z "$EMAIL_CLIENT" ]] && manuel "Aucun --email-client : les messages du formulaire en ligne arrivent chez toi jusqu a outils/onboarder.sh"
 
 # --- 6. Premier envoi ------------------------------------------------------------
 etape "Premier envoi du site"
@@ -213,7 +213,7 @@ if bash "$USINE/outils/github.sh" "$DEPOT" $CLIENT_GITHUB | sed 's/^/   /'; [[ "
 else
   echec "reglages du depot incomplets (voir le detail ci-dessus)"
 fi
-[[ -z "$CLIENT_GITHUB" ]] && manuel "Inviter le client quand son compte GitHub existe : bash outils/github.sh $DEPOT LOGIN-DU-CLIENT"
+[[ -z "$CLIENT_GITHUB" ]] && manuel "Mettre le client en route quand son compte GitHub existe : bash outils/onboarder.sh $ID LOGIN-DU-CLIENT EMAIL-DU-CLIENT (MISE-EN-ROUTE.md, etape B)"
 
 # --- 8. Registre -----------------------------------------------------------------
 mkdir -p "$USINE/clients"

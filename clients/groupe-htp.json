@@ -1,0 +1,11 @@
+{
+  "identifiant": "groupe-htp",
+  "nom": "Groupe HTP",
+  "domaine": "site-groupe-htp.pages.dev",
+  "depot": "n-pestana/site-groupe-htp",
+  "projetCloudflare": "site-groupe-htp",
+  "urlDev": "https://dev.site-groupe-htp.pages.dev",
+  "clientGithub": null,
+  "creeLe": "2026-12-02",
+  "versionGabarit": "3d3a6c8"
+}
