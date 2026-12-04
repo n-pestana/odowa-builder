@@ -3,7 +3,7 @@
 // on verifie que le controle echoue en nommant la bonne page, puis on jette la copie.
 // Usage : npm run build && npm run check:envers
 
-import { appendFileSync, cpSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +19,7 @@ const config = JSON.parse(readFileSync(join(RACINE, 'site.config.json'), 'utf8')
 // Les pages sabotees sont prises dans le site REEL du client, jamais dans le site d'exemple
 // (un client qui supprime une page d'exemple ne doit pas bloquer ses propres controles).
 const pagesDuSite = readdirSync(DIST, { recursive: true }).map(String).filter((f) => f.endsWith('index.html') && f !== 'index.html').sort();
-const aUnFormulaire = (f) => readFileSync(join(DIST, f), 'utf8').includes('id="formulaire-contact"');
+const aUnFormulaire = (f) => readFileSync(join(DIST, f), 'utf8').includes('data-formulaire="'); // tout formulaire du noyau
 const FORMULAIRE = pagesDuSite.find(aUnFormulaire) ?? null; // page qui porte <Formulaire />
 const AUTRE = pagesDuSite.find((f) => !aUnFormulaire(f)) ?? pagesDuSite[0]; // une page ordinaire
 const TROISIEME = pagesDuSite.find((f) => f !== AUTRE) ?? AUTRE; // une deuxieme page
@@ -353,7 +353,13 @@ const autorises = [
   {
     nom: 'destinataire du contact dans un domaine autorise',
     controles: ['formulaires'],
-    appliquer: (d) => ecrireDestinataires(d, { contact: 'Accueil@Essai.test' }, ['essai.test']),
+    appliquer: (d) => {
+      // On COMPLETE les destinataires du client (ses autres formulaires gardent les leurs) et ses domaines.
+      const lireCopie = (f, defaut) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : defaut);
+      const existants = lireCopie(source(d, 'donnees/destinataires.json'), {});
+      const domaines = lireCopie(join(RACINE, 'site.config.json'), {}).domainesDestinataires ?? [];
+      ecrireDestinataires(d, { ...existants, contact: 'Accueil@Essai.test' }, [...domaines, 'essai.test']);
+    },
   },
   {
     nom: 'espace insecable avant la ponctuation',
