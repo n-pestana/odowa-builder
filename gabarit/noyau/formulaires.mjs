@@ -3,8 +3,11 @@
 // Le client DECRIT ses formulaires dans src/donnees/formulaires.json (facultatif) ; le noyau les
 // affiche (<Formulaire nom="..." />), et le serveur (functions/api/contact.js) verifie chaque envoi
 // contre la MEME description, compilee a chaque build dans functions/_genere/formulaires.json.
-// Les destinataires ne sont PAS dans la description : ils sont dans site.config.json
-// ("destinataires": {"devis": "..."}), reserve a Nicolas. Sans destinataire : CONTACT_EMAIL.
+// Les destinataires sont dans src/donnees/destinataires.json (au client) :
+// {"contact": "...", "devis": "...", "candidature": "..."}. Une adresse n'est admise que dans un
+// domaine de site.config.json "domainesDestinataires" (reserve a Nicolas) : contre la faute de frappe
+// et contre un detournement des demandes. Sans destinataire : CONTACT_EMAIL (Cloudflare).
+// Le site de TEST ignore ces adresses : ses messages vont toujours a CONTACT_EMAIL du site de test.
 //
 // Format d'un formulaire (voir aussi CLAUDE.md, « Les formulaires ») :
 // {
@@ -48,11 +51,27 @@ export function chargerFormulaires(racine) {
 }
 
 export function chargerDestinataires(racine) {
-  return lireJson(join(racine, 'site.config.json'))?.destinataires ?? {};
+  return lireJson(join(racine, 'src', 'donnees', 'destinataires.json')) ?? {};
+}
+
+export function chargerDomaines(racine) {
+  return lireJson(join(racine, 'site.config.json'))?.domainesDestinataires ?? [];
+}
+
+export const domaineAdmis = (adresse, domaines) => {
+  const domaine = String(adresse).split('@').pop().toLowerCase();
+  return domaines.some((d) => domaine === d.toLowerCase());
+};
+
+/** Ce que le serveur recoit (functions/_genere/formulaires.json). Site de test : aucun destinataire. */
+export function pourServeur(racine, environnement) {
+  const domaines = chargerDomaines(racine);
+  const destinataires = environnement === 'dev' ? {} : chargerDestinataires(racine);
+  return { formulaires: chargerFormulaires(racine), destinataires, domaines };
 }
 
 /** Verifie les descriptions. Renvoie la liste des problemes (vide = conforme). */
-export function verifierFormulaires(formulaires, destinataires = {}) {
+export function verifierFormulaires(formulaires, destinataires = {}, domaines = []) {
   const problemes = [];
   for (const [nom, f] of Object.entries(formulaires)) {
     const ici = (texte) => problemes.push(`formulaire "${nom}" : ${texte}`);
@@ -99,11 +118,16 @@ export function verifierFormulaires(formulaires, destinataires = {}) {
     if (f.selection && !champs.some((c) => c.nom === f.selection && c.type === 'liste')) ici(`selection : "${f.selection}" n'est pas une liste`);
     if (f.ancre && !f.selection) ici('ancre sans selection');
     if (!champs.some((c) => c.type === 'email')) ici('aucun champ e-mail : impossible de repondre au visiteur');
-    if (nom !== 'contact' && !destinataires[nom]) ici(`aucun destinataire dans site.config.json ("destinataires": {"${nom}": "..."}) : a regler par Nicolas`);
+    if (nom !== 'contact' && !destinataires[nom]) ici(`aucun destinataire : l'ajouter dans src/donnees/destinataires.json ("${nom}": "adresse@...")`);
   }
   for (const [nom, adresse] of Object.entries(destinataires)) {
     if (!formulaires[nom]) problemes.push(`destinataire pour un formulaire inexistant : "${nom}"`);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adresse)) problemes.push(`destinataire invalide pour "${nom}" : ${adresse}`);
+    else if (!domaineAdmis(adresse, domaines)) {
+      problemes.push(domaines.length
+        ? `destinataire hors des domaines autorises pour "${nom}" : ${adresse} (autorises : ${domaines.join(', ')} ; un autre domaine passe par Nicolas)`
+        : `aucun domaine autorise dans site.config.json ("domainesDestinataires") : a regler par Nicolas`);
+    }
   }
   return problemes;
 }

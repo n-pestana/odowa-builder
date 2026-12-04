@@ -1,7 +1,7 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { chargerDestinataires, chargerFormulaires } from './noyau/formulaires.mjs';
+import { pourServeur } from './noyau/formulaires.mjs';
 
 const config = JSON.parse(readFileSync(new URL('./site.config.json', import.meta.url), 'utf8'));
 
@@ -29,8 +29,8 @@ const sitemapXml = {
   hooks: { 'astro:build:done': ({ dir }) => copyFileSync(new URL('sitemap-index.xml', dir), new URL('sitemap.xml', dir)) },
 };
 
-// Formulaires : la description (src/donnees/formulaires.json) et les destinataires (site.config.json)
-// sont compiles pour le serveur, qui verifie chaque envoi contre eux (functions/api/contact.js).
+// Formulaires : la description et les destinataires (src/donnees/) et les domaines autorises
+// (site.config.json) sont compiles pour le serveur (functions/api/contact.js). Site de test : sans destinataires.
 const formulairesServeur = {
   name: 'formulaires-serveur',
   hooks: {
@@ -39,7 +39,7 @@ const formulairesServeur = {
       mkdirSync(new URL('./functions/_genere/', import.meta.url), { recursive: true });
       writeFileSync(
         new URL('./functions/_genere/formulaires.json', import.meta.url),
-        JSON.stringify({ formulaires: chargerFormulaires(racine), destinataires: chargerDestinataires(racine) }),
+        JSON.stringify(pourServeur(racine, process.env.PUBLIC_ENV)),
       );
     },
   },

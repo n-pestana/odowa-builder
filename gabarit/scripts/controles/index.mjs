@@ -13,7 +13,7 @@ import { existsSync, realpathSync, mkdirSync, readdirSync, readFileSync, statSyn
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'node-html-parser';
-import { CONTACT, chargerDestinataires, verifierFormulaires } from '../../noyau/formulaires.mjs';
+import { CONTACT, chargerDomaines, verifierFormulaires } from '../../noyau/formulaires.mjs';
 
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
 const POIDS_MAX_IMAGE = 400 * 1024;
@@ -347,14 +347,16 @@ function controlerTout({ dossier, urlProd, mode, sources, pagesEnLigne, noyau })
     }
   }
 
-  // Formulaires : description du client (src/donnees/formulaires.json) et destinataires (site.config.json).
+  // Formulaires : description et destinataires du client (src/donnees/), domaines autorises (site.config.json).
   if (sources) {
     const racineSite = dirname(sources);
     let problemesFormulaires;
     try {
       const description = join(sources, 'donnees', 'formulaires.json');
       const duClient = existsSync(description) ? JSON.parse(readFileSync(description, 'utf8')) : {};
-      problemesFormulaires = verifierFormulaires({ contact: CONTACT, ...duClient }, chargerDestinataires(racineSite));
+      const fichierDestinataires = join(sources, 'donnees', 'destinataires.json');
+      const destinataires = existsSync(fichierDestinataires) ? JSON.parse(readFileSync(fichierDestinataires, 'utf8')) : {};
+      problemesFormulaires = verifierFormulaires({ contact: CONTACT, ...duClient }, destinataires, chargerDomaines(racineSite));
     } catch (erreur) {
       problemesFormulaires = [`src/donnees/formulaires.json illisible : ${erreur.message}`];
     }

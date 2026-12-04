@@ -36,6 +36,7 @@ import {
   sonder,
 } from './lib.mjs';
 import { creerAlerte } from './alerter.mjs';
+import { comparerDestinataires } from '../../noyau/formulaires-commun.mjs';
 
 const [, , ordre, argument] = process.argv;
 const PREFIXES = { 'prod/': 'publier', 'retour/': 'annuler-publication' };
@@ -46,6 +47,19 @@ function listeFichiers(avant, apres) {
     .split('\n')
     .filter(Boolean)
     .map((l) => l.replace(/^A\t/, 'ajoute   ').replace(/^M\t/, 'modifie  ').replace(/^D\t/, 'supprime '));
+}
+
+// Destinataires des formulaires : tout changement est montre au client avant la mise en ligne.
+function changementsDestinataires(avant, apres) {
+  const lire = (ref) => {
+    const texte = gitEssai('show', `${ref}:src/donnees/destinataires.json`);
+    try {
+      return texte ? JSON.parse(texte) : {};
+    } catch {
+      return {};
+    }
+  };
+  return comparerDestinataires(lire(avant), lire(apres));
 }
 
 function fermerDemandesOuvertes() {
@@ -116,6 +130,7 @@ if (ordre === 'preparer-publication') {
   console.log(`Demande de mise en prod #${demande.number} creee. RIEN n'est encore en ligne.`);
   console.log(`Ce qui partira en ligne (${fichiers.length} fichier(s)) :`);
   for (const f of fichiers) console.log(`  ${f}`);
+  for (const ligne of changementsDestinataires(`origin/${PROD}`, dev)) console.log(ligne);
   console.log(`ETAPE SUIVANTE : node scripts/outils/prod.mjs attendre ${demande.number}`);
 }
 

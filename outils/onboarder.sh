@@ -62,6 +62,33 @@ else
   echec "invitation de $LOGIN : $(cat "$TRAVAIL/gh.err")"
 fi
 
+# --- 2 bis. Domaine des destinataires : le client pourra choisir ses adresses dans ce domaine ---
+echo "== Domaine des destinataires de formulaires"
+DOMAINE_EMAIL="$(printf '%s' "${EMAIL##*@}" | tr 'A-Z' 'a-z')"
+if gh api "repos/$DEPOT/contents/site.config.json?ref=dev" >"$TRAVAIL/config.json" 2>"$TRAVAIL/gh.err"; then
+  if node -e '
+      const fs = require("fs"), [entree, sortie, domaine] = process.argv.slice(1);
+      const r = JSON.parse(fs.readFileSync(entree, "utf8"));
+      const c = JSON.parse(Buffer.from(r.content, "base64").toString("utf8"));
+      const d = new Set(c.domainesDestinataires ?? []);
+      if (d.has(domaine)) process.exit(3);
+      c.domainesDestinataires = [...d, domaine];
+      fs.writeFileSync(sortie, JSON.stringify({ message: `Domaine des destinataires de formulaires : ${domaine}`, branch: "dev", sha: r.sha, content: Buffer.from(JSON.stringify(c, null, 2) + "\n").toString("base64") }));
+    ' "$TRAVAIL/config.json" "$TRAVAIL/maj.json" "$DOMAINE_EMAIL"; then
+    if gh api -X PUT "repos/$DEPOT/contents/site.config.json" --input "$TRAVAIL/maj.json" >/dev/null 2>"$TRAVAIL/gh.err"; then
+      fait "domaine $DOMAINE_EMAIL autorise pour les destinataires (site de test ; en ligne a la prochaine publication)"
+    else
+      echec "domaine des destinataires : $(cat "$TRAVAIL/gh.err")"
+    fi
+  elif [[ $? -eq 3 ]]; then
+    fait "domaine $DOMAINE_EMAIL deja autorise pour les destinataires"
+  else
+    echec "lecture de site.config.json du depot"
+  fi
+else
+  echec "lecture de site.config.json : $(cat "$TRAVAIL/gh.err")"
+fi
+
 # --- 3. Adresse du formulaire --------------------------------------------------------
 echo "== Formulaire du site en ligne"
 EMAIL="$EMAIL" node -e 'console.log(JSON.stringify({deployment_configs:{production:{env_vars:{CONTACT_EMAIL:{type:"plain_text",value:process.env.EMAIL}}}}}))' >"$TRAVAIL/corps.json"

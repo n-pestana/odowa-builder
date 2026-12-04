@@ -133,3 +133,13 @@ export function nomPieceJointe(champ, formulaire, valeurs, extension) {
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
   return `${base || champ.nom}.${extension}`;
 }
+
+/** Changements de destinataires, a montrer au client avant la mise en ligne (une faute de frappe fait partir les demandes dans le vide). */
+export function comparerDestinataires(avant, apres) {
+  const lignes = [];
+  for (const nom of [...new Set([...Object.keys(avant), ...Object.keys(apres)])].sort()) {
+    if (avant[nom] === apres[nom]) continue;
+    lignes.push(`DESTINATAIRE A CONFIRMER AVEC LE CLIENT - formulaire "${nom}" : ${avant[nom] ?? '(adresse par defaut)'} -> ${apres[nom] ?? '(adresse par defaut)'}`);
+  }
+  return lignes;
+}

@@ -56,6 +56,11 @@ const FORMULAIRE_VALIDE = {
   ],
 };
 
+const ecrireDestinataires = (d, destinataires, domaines) => {
+  writeFileSync(join(d, 'site.config.json'), JSON.stringify({ domainesDestinataires: domaines }));
+  writeFileSync(source(d, 'donnees/destinataires.json'), JSON.stringify(destinataires));
+};
+
 const sabotages = [
   {
     nom: 'titre supprime',
@@ -288,7 +293,7 @@ const sabotages = [
     appliquer: (d) => writeFileSync(source(d, 'donnees/formulaires.json'), JSON.stringify({ devis: { champs: [{ nom: 'nom', type: 'date', libelle: 'Nom' }, { nom: 'email', type: 'email', libelle: 'E-mail' }] } })),
   },
   {
-    nom: 'formulaire sans destinataire dans site.config.json',
+    nom: 'formulaire sans destinataire dans destinataires.json',
     attendu: { controle: 'formulaires' },
     appliquer: (d) => writeFileSync(source(d, 'donnees/formulaires.json'), JSON.stringify({ devis: FORMULAIRE_VALIDE })),
   },
@@ -296,9 +301,26 @@ const sabotages = [
     nom: 'condition sur un choix qui n\'existe pas',
     attendu: { controle: 'formulaires' },
     appliquer: (d) => {
-      writeFileSync(join(d, 'site.config.json'), JSON.stringify({ destinataires: { devis: 'devis@essai.test' } }));
+      ecrireDestinataires(d, { devis: 'devis@essai.test' }, ['essai.test']);
       writeFileSync(source(d, 'donnees/formulaires.json'), JSON.stringify({ devis: { ...FORMULAIRE_VALIDE, regles: [{ si: { besoin: 'inexistant' }, alors: { besoin: 'a' } }] } }));
     },
+  },
+  {
+    nom: 'destinataire hors des domaines autorises (detournement)',
+    attendu: { controle: 'formulaires' },
+    appliquer: (d) => {
+      ecrireDestinataires(d, { contact: 'demandes@concurrent.test' }, ['essai.test']);
+    },
+  },
+  {
+    nom: 'destinataire sans aucun domaine autorise',
+    attendu: { controle: 'formulaires' },
+    appliquer: (d) => ecrireDestinataires(d, { contact: 'accueil@essai.test' }, []),
+  },
+  {
+    nom: 'destinataire mal forme',
+    attendu: { controle: 'formulaires' },
+    appliquer: (d) => ecrireDestinataires(d, { contact: 'accueil@essai' }, ['essai.test']),
   },
   {
     nom: 'cle secrete dans les sources',
@@ -324,9 +346,14 @@ const autorises = [
     nom: 'formulaire decrit avec son destinataire',
     controles: ['formulaires'],
     appliquer: (d) => {
-      writeFileSync(join(d, 'site.config.json'), JSON.stringify({ destinataires: { devis: 'devis@essai.test' } }));
+      ecrireDestinataires(d, { devis: 'devis@essai.test' }, ['essai.test']);
       writeFileSync(source(d, 'donnees/formulaires.json'), JSON.stringify({ devis: FORMULAIRE_VALIDE }));
     },
+  },
+  {
+    nom: 'destinataire du contact dans un domaine autorise',
+    controles: ['formulaires'],
+    appliquer: (d) => ecrireDestinataires(d, { contact: 'Accueil@Essai.test' }, ['essai.test']),
   },
   {
     nom: 'espace insecable avant la ponctuation',

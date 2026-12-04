@@ -63,7 +63,7 @@ jobs:
           git checkout -- . && git clean -fdq src public
           cp tests/fixtures/formulaires.json src/donnees/
           cp tests/fixtures/essai-formulaires.astro src/pages/
-          node -e "const f='site.config.json',fs=require('fs');const c=JSON.parse(fs.readFileSync(f));c.destinataires={devis:'devis@essai.test',candidature:'candidature@essai.test'};fs.writeFileSync(f,JSON.stringify(c,null,2))"
+          node -e "const f='site.config.json',fs=require('fs');const c=JSON.parse(fs.readFileSync(f));c.domainesDestinataires=['essai.test'];fs.writeFileSync(f,JSON.stringify(c,null,2));fs.writeFileSync('src/donnees/destinataires.json',JSON.stringify({devis:'devis@essai.test',candidature:'candidature@essai.test'}))"
           npm run build
           npx playwright test tests/formulaires.spec.js
           git checkout -- . && git clean -fdq src public

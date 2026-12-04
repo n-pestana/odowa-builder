@@ -24,6 +24,7 @@ verifier "depot rempli" "grep -q '\"depot\": \"$PROPRIETAIRE/site-essai\"' '$SIT
 verifier "CODEOWNERS rempli" "grep -q '@$LOGIN_NICOLAS' '$SITE/.github/CODEOWNERS' && ! grep -q 'LOGIN-GITHUB-DE-NICOLAS' '$SITE/.github/CODEOWNERS'"
 verifier "nom de l'entreprise rempli" "grep -q 'Boulangerie Essai' '$SITE/src/donnees/entreprise.json'"
 verifier "favori du client : depot choisi et Bonjour pre-rempli" "grep -qF 'Favori du client : https://claude.ai/code?repositories=$PROPRIETAIRE/site-essai&prompt=Bonjour' '$ZONE/creation.log'"
+verifier "creation : domaine des destinataires pris de l'adresse du client" "bash '$USINE/outils/nouveau-client.sh' essai2 'Essai Deux' site-essai2.pages.dev --email-client Contact@Boulangerie-Essai.fr --simulation '$ZONE/site-essai2' --sans-verification >/dev/null 2>&1 && grep -q '\"boulangerie-essai.fr\"' '$ZONE/site-essai2/site.config.json'"
 verifier "aucun contenu fictif (page d'attente au nom du client)" "! grep -rqiE 'plomb|Exemple SARL|Beauvais|01 23 45' '$SITE/src' && grep -q 'Boulangerie Essai' '$SITE/src/donnees/entreprise.json'"
 verifier "version du gabarit enregistree" "[[ -s '$SITE/.gabarit-version' ]]"
 verifier "aucun outil de l'usine chez le client" "[[ ! -e '$SITE/outils' && ! -e '$SITE/secrets.env' && ! -e '$SITE/BRIEF-MAINTENANCE.md' ]]"
@@ -62,6 +63,12 @@ fi
 if [[ "$1" == api && "${2:-}" == users/* ]]; then [[ "${FAUX_GH_LOGIN_INCONNU:-0}" == 1 ]] && exit 1; echo "${2#users/}"; exit 0; fi
 [[ "$1" == api && "${2:-}" == repos/* && "${FAUX_GH_DEPOT_EXISTE:-0}" != 1 ]] && exit 1   # le depot n'existe pas
 [[ "$1 ${2:-}" == "run list" ]] && { echo 4242; exit 0; }
+if [[ "$1" == api && "${2:-}" == repos/*/contents/* ]]; then   # lecture du fichier site.config.json du depot
+  printf '{"sha":"abc","content":"%s"}' "$(printf '{"nomSite":"Essai"}' | base64 -w0)"; exit 0
+fi
+if [[ "$1 ${2:-} ${3:-}" == "api -X PUT" && "${4:-}" == repos/*/contents/* ]]; then   # ecriture : on garde le corps envoye
+  shift 4; while [[ $# -gt 0 ]]; do [[ "$1" == --input ]] && echo "contenu: $(node -e "const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));console.log(r.branch, Buffer.from(r.content,'base64').toString().replace(/\s+/g,''))" "$2")" >>"$FAUX_JOURNAL"; shift; done; exit 0
+fi
 exit 0
 SH
 cat >"$FAUX/curl" <<'SH'
@@ -149,7 +156,7 @@ verifier "onboarder : tout est en place -> invite, regle l'adresse seule, redepl
   "onboarder -- bash '$USINE/outils/onboarder.sh' essai client-essai client@essai.test && grep -q 'ONBOARDING TERMINE' '$ZONE/onboarder.log' \
    && grep -q 'gh api -X PUT repos/essai/site-essai/collaborators/client-essai -f permission=push' '$JOURNAL' \
    && grep -q 'corps: .*CONTACT_EMAIL.*client@essai.test' '$JOURNAL' && ! grep -q 'corps: .*RESEND' '$JOURNAL' \
-   && grep -q 'gh run rerun 4242' '$JOURNAL' && grep -q '\"clientGithub\": \"client-essai\"' '$FICHES/essai.json' \
+   && grep -q 'gh run rerun 4242' '$JOURNAL' && grep -q 'contenu: dev .*\"domainesDestinataires\":\[\"essai.test\"\]' '$JOURNAL' && grep -q '\"clientGithub\": \"client-essai\"' '$FICHES/essai.json' \
    && grep -q 'repositories=essai/site-essai&prompt=Bonjour' '$ZONE/onboarder.log' && grep -q 'Votre site Boulangerie Essai est en ligne' '$ZONE/onboarder.log'"
 verifier "onboarder : aucun secret affiche ni passe en argument" "! grep -q 'SECRET-' '$ZONE/onboarder.log' '$JOURNAL'"
 

@@ -5,8 +5,8 @@
 //
 // Variables a definir dans Cloudflare Pages (voir INSTALLATION.md du depot usine) :
 //   CONTACT_MODE        "simulation" = verifier sans rien envoyer (tests locaux et CI)
-//   CONTACT_EMAIL       destinataire par defaut (le client) ; un formulaire peut avoir le sien
-//                       dans site.config.json ("destinataires"), reserve a Nicolas
+//   CONTACT_EMAIL       destinataire par defaut ; un formulaire peut avoir le sien dans
+//                       src/donnees/destinataires.json, dans un domaine autorise (site.config.json)
 //   CONTACT_EXPEDITEUR  adresse d'expedition validee chez le fournisseur de mail
 //   RESEND_API_KEY      cle du fournisseur de mail (Resend)
 //   TURNSTILE_SECRET    cle secrete du captcha (facultatif)
@@ -86,7 +86,11 @@ export async function onRequestPost({ request, env }) {
 
   if (estTest && request.headers.get('x-test-envoi') === 'non') return reponse({ ok: true, mode: 'verifie', objet });
 
-  const destinataire = estTest ? env.CONTACT_EMAIL_TEST : donnees.destinataires[nomFormulaire] ?? env.CONTACT_EMAIL;
+  // Defense en profondeur : une adresse hors des domaines autorises n'est jamais utilisee.
+  const propre = donnees.destinataires[nomFormulaire];
+  const domaine = String(propre ?? '').split('@').pop().toLowerCase();
+  const admise = propre && (donnees.domaines ?? []).some((d) => d.toLowerCase() === domaine);
+  const destinataire = estTest ? env.CONTACT_EMAIL_TEST : admise ? propre : env.CONTACT_EMAIL;
   if (!destinataire || !env.CONTACT_EXPEDITEUR || !env.RESEND_API_KEY) {
     return reponse({ ok: false, erreur: 'configuration-manquante' }, 500);
   }

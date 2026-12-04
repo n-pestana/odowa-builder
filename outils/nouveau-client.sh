@@ -79,7 +79,7 @@ fi
 cp -R "$USINE/gabarit/." "$TRAVAIL/"
 rm -rf "$TRAVAIL/node_modules" "$TRAVAIL/dist" "$TRAVAIL/.astro" "$TRAVAIL/.wrangler" "$TRAVAIL/.rapports" "$TRAVAIL/test-results" "$TRAVAIL/functions/_genere"
 
-NOM="$NOM" URL_PROD="$URL_PROD" URL_DEV="$URL_DEV" DEPOT="$DEPOT" VERSION_GABARIT="$VERSION_GABARIT" node - "$TRAVAIL" <<'JS' || fatal "remplissage des fichiers du client"
+NOM="$NOM" URL_PROD="$URL_PROD" URL_DEV="$URL_DEV" DEPOT="$DEPOT" VERSION_GABARIT="$VERSION_GABARIT" EMAIL_CLIENT="$EMAIL_CLIENT" node - "$TRAVAIL" <<'JS' || fatal "remplissage des fichiers du client"
 const fs = require('fs'), path = require('path');
 const dossier = process.argv[2], e = process.env;
 const ecrire = (f, o) => fs.writeFileSync(path.join(dossier, f), JSON.stringify(o, null, 2) + '\n');
@@ -87,6 +87,8 @@ const lire = (f) => JSON.parse(fs.readFileSync(path.join(dossier, f), 'utf8'));
 
 const config = lire('site.config.json');
 Object.assign(config, { nomSite: e.NOM, urlProd: e.URL_PROD, urlDev: e.URL_DEV, depot: e.DEPOT, contactNicolas: e.LOGIN_NICOLAS, contactSecours: e.CONTACT_SECOURS });
+// Domaine des destinataires de formulaires que le client peut choisir lui-meme : celui de son adresse.
+if (e.EMAIL_CLIENT) config.domainesDestinataires = [e.EMAIL_CLIENT.split('@').pop().toLowerCase()];
 ecrire('site.config.json', config);
 
 const entreprise = lire('src/donnees/entreprise.json');

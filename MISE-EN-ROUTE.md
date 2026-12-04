@@ -21,7 +21,7 @@ git add clients/ID.json && git commit -m "Client ID" && git push
    ```bash
    bash outils/onboarder.sh ID LOGIN-GITHUB adresse@client.fr
    ```
-   Elle vérifie tout avant d'agir, invite son compte, règle l'adresse de réception du formulaire, redéploie le site en ligne et **affiche le favori et le mail de bienvenue remplis**. Il accepte l'invitation reçue par mail.
+   Elle vérifie tout avant d'agir, invite son compte, règle l'adresse de réception du formulaire, **autorise le domaine de son adresse** pour les destinataires de formulaires (il pourra ensuite les changer lui-même, dans ce domaine), redéploie le site en ligne et **affiche le favori et le mail de bienvenue remplis**. Il accepte l'invitation reçue par mail.
 3. **Son abonnement Claude**, puis il relie son GitHub dans claude.ai/code *(jamais fait avec un compte client : TESTS-COMPTE-CLIENT.md)*.
 4. **Le favori « ✨ Mon site »** sur son ordinateur et son téléphone (lien affiché à l'étape 2). Il clique, appuie sur Entrée : l'accueil s'affiche.
 5. **Sa première demande, c'est lui qui écrit** : « Crée mon site à partir de… » (son ancien site, une plaquette, ses textes). Puis `/voir`, il regarde sur son téléphone, `/publier`, « oui ».
