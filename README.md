@@ -187,3 +187,9 @@ Si une nouvelle version du gabarit ajoute un contrôle que le contenu d'un clien
 
 - **Vécu** (24/11/2026, commit 373f90d) : `npm run check:hook 2>&1 | grep -E "ECHEC|VERT|ROUGE"` affichait « ROUGE », mais la chaîne `&&` a continué jusqu'au push, parce que le code de sortie était celui de `grep`. Le workflow de l'usine est passé au rouge. Corrigé par f0bd6d2.
 - **Réflexe** : avant push, `set -o pipefail`, ou des contrôles lancés sans filtre. Un contrôle filtré pour l'affichage ne doit jamais décider de la suite.
+
+### 18. Une invitation GitHub expire au bout de 7 jours
+
+- **Vécu** (Groupe HTP, 16/12/2026) : les deux invitations envoyées le 04/12 étaient expirées (`expired: true` dans `gh api repos/DEPOT/invitations`). Le client ne les avait pas acceptées à temps, et il n'avait plus accès à rien.
+- **Cause** : GitHub fait expirer les invitations au bout de 7 jours. Une invitation par adresse e-mail ne passe pas par l'API pour un dépôt personnel (`PUT collaborators` demande un identifiant GitHub) : elle se fait depuis l'interface.
+- **Réflexe** : envoyer l'invitation le jour du rendez-vous, et la faire accepter pendant. Pour vérifier : `gh api repos/DEPOT/invitations` (expirée = à renvoyer) et `gh api repos/DEPOT/collaborators` (le client y figure une fois l'invitation acceptée).
